@@ -1,0 +1,1334 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shubham Ghosh — Interactive 3D Glass Portfolio</title>
+  <meta name="description" content="Interactive 3D Liquid-Glass portfolio of Shubham Ghosh — Google Student Ambassador, BCA Student, and developer." />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --bg-base: #eef2ff;
+      --glass-bg: rgba(255, 255, 255, 0.58);
+      --glass-bg-strong: rgba(255, 255, 255, 0.78);
+      --glass-border: rgba(255, 255, 255, 0.72);
+      --glass-border-outer: rgba(99, 102, 241, 0.16);
+      --glass-shadow: 0 12px 36px -10px rgba(30, 41, 59, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+      --glass-specular: rgba(255, 255, 255, 0.65);
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #4f46e5;
+      --accent-2: #0284c7;
+      --orb-1: rgba(99, 102, 241, 0.32);
+      --orb-2: rgba(14, 165, 233, 0.28);
+      --orb-3: rgba(168, 85, 247, 0.24);
+      --orb-4: rgba(16, 185, 129, 0.2);
+      --stage-bg: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.68) 0%, rgba(224, 231, 255, 0.45) 58%, rgba(224, 242, 254, 0.55) 100%);
+    }
+    html.dark {
+      --bg-base: #030712;
+      --glass-bg: rgba(15, 23, 42, 0.52);
+      --glass-bg-strong: rgba(15, 23, 42, 0.76);
+      --glass-border: rgba(255, 255, 255, 0.14);
+      --glass-border-outer: rgba(129, 140, 248, 0.22);
+      --glass-shadow: 0 18px 46px -14px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      --glass-specular: rgba(129, 140, 248, 0.22);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #818cf8;
+      --accent-2: #22d3ee;
+      --orb-1: rgba(79, 70, 229, 0.36);
+      --orb-2: rgba(6, 182, 212, 0.28);
+      --orb-3: rgba(139, 92, 246, 0.28);
+      --orb-4: rgba(16, 185, 129, 0.18);
+      --stage-bg: radial-gradient(circle at 50% 45%, rgba(30, 27, 75, 0.65) 0%, rgba(15, 23, 42, 0.58) 65%, rgba(2, 6, 23, 0.75) 100%);
+    }
+
+    html, body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: var(--bg-base);
+      color: var(--text);
+      overflow-x: hidden;
+      transition: background-color 0.4s ease, color 0.35s ease;
+    }
+
+    /* Animated Mesh Gradient Aura behind the entire page so In-Glass effect shines */
+    .mesh-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+    .mesh-orb {
+      position: absolute;
+      border-radius: 9999px;
+      filter: blur(78px);
+      will-change: transform;
+      animation: driftOrb 18s ease-in-out infinite alternate;
+    }
+    .orb-1 { width: 42vw; height: 42vw; min-width: 300px; min-height: 300px; top: -10%; left: -8%; background: var(--orb-1); }
+    .orb-2 { width: 38vw; height: 38vw; min-width: 280px; min-height: 280px; top: 18%; right: -10%; background: var(--orb-2); animation-delay: -5s; }
+    .orb-3 { width: 40vw; height: 40vw; min-width: 280px; min-height: 280px; bottom: -12%; left: 22%; background: var(--orb-3); animation-delay: -10s; }
+    .orb-4 { width: 30vw; height: 30vw; min-width: 220px; min-height: 220px; bottom: 16%; right: 14%; background: var(--orb-4); animation-delay: -14s; }
+
+    @keyframes driftOrb {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      50% { transform: translate3d(28px, -24px, 0) scale(1.08); }
+      100% { transform: translate3d(-22px, 26px, 0) scale(0.95); }
+    }
+
+    /* Core Liquid / In-Glass Surface */
+    .in-glass {
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.25s ease, background-color 0.35s ease;
+    }
+    .in-glass::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      background: radial-gradient(340px circle at var(--mx, 50%) var(--my, 50%), var(--glass-specular), transparent 62%);
+    }
+    .in-glass:hover::before {
+      opacity: 1;
+    }
+    .in-glass:hover {
+      border-color: var(--glass-border-outer);
+    }
+
+    .in-glass-nav {
+      background: var(--glass-bg-strong);
+      border-bottom: 1px solid var(--glass-border);
+      box-shadow: 0 8px 28px -12px rgba(15, 23, 42, 0.12);
+      backdrop-filter: blur(24px) saturate(190%);
+      -webkit-backdrop-filter: blur(24px) saturate(190%);
+    }
+
+    .in-glass-pill {
+      background: var(--glass-bg-strong);
+      border: 1px solid var(--glass-border);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+      backdrop-filter: blur(14px) saturate(160%);
+      -webkit-backdrop-filter: blur(14px) saturate(160%);
+    }
+
+    /* Dedicated framed 3D interactive stage inside glass */
+    #constellation-stage {
+      background: var(--stage-bg);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      position: relative;
+      overflow: hidden;
+      touch-action: none;
+      cursor: grab;
+      transition: background 0.35s ease, border-color 0.35s ease;
+    }
+    #constellation-stage:active { cursor: grabbing; }
+    #world-3d {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #labels-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .node-label {
+      position: absolute;
+      transform: translate(-50%, -135%);
+      pointer-events: auto;
+      cursor: pointer;
+      white-space: nowrap;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      background: var(--glass-bg-strong);
+      border: 1px solid var(--glass-border);
+      color: var(--text);
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      transition: opacity 0.2s ease, background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+      user-select: none;
+    }
+    .node-label.milestone { font-weight: 700; border-color: var(--accent); }
+    .node-label.active, .node-label:hover {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+      z-index: 20;
+    }
+
+    /* Interactive Welcome Overlay */
+    #welcome-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      background: rgba(15, 23, 42, 0.28);
+      backdrop-filter: blur(18px) saturate(160%);
+      -webkit-backdrop-filter: blur(18px) saturate(160%);
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+    html.dark #welcome-overlay {
+      background: rgba(2, 6, 23, 0.56);
+    }
+    #welcome-overlay.hidden-overlay {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .welcome-card {
+      animation: welcomePop 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes welcomePop {
+      from { opacity: 0; transform: translateY(18px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .theme-pill-active, .focus-pill-active, .visitor-pill-active {
+      background: var(--accent) !important;
+      color: #ffffff !important;
+      border-color: var(--accent) !important;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-indigo-500/30">
+
+  <!-- Luminous Mesh Gradient Backdrop (powers In-Glass effect everywhere) -->
+  <div class="mesh-backdrop" aria-hidden="true">
+    <div class="mesh-orb orb-1"></div>
+    <div class="mesh-orb orb-2"></div>
+    <div class="mesh-orb orb-3"></div>
+    <div class="mesh-orb orb-4"></div>
+  </div>
+
+  <!-- 1. INTERACTIVE IN-GLASS WELCOME OVERLAY -->
+  <div id="welcome-overlay" role="dialog" aria-modal="true" aria-labelledby="welcome-heading">
+    <div class="welcome-card in-glass rounded-[28px] max-w-lg w-full p-6 sm:p-8 text-center">
+      <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold in-glass-pill text-indigo-700 dark:text-indigo-300 mb-4">
+        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+        <span id="welcome-greeting">Welcome</span>
+      </div>
+
+      <h1 id="welcome-heading" class="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
+        Hi, I'm <span class="bg-gradient-to-r from-indigo-600 via-violet-600 to-cyan-600 dark:from-indigo-400 dark:via-sky-300 dark:to-cyan-300 bg-clip-text text-transparent">Shubham Ghosh</span>
+      </h1>
+      <p class="mt-2.5 text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
+        Google Student Ambassador &amp; BCA Student. Pick what brings you here so I can tailor your view:
+      </p>
+
+      <!-- Interactive Visitor Role Selector -->
+      <div class="mt-5 grid grid-cols-2 gap-2.5 text-left" id="visitor-roles">
+        <button type="button" data-role="recruiter" class="visitor-btn visitor-pill-active in-glass-pill rounded-2xl p-3 transition hover:scale-[1.02]">
+          <div class="text-xs font-bold">Recruiter / HR</div>
+          <div class="text-[11px] opacity-85 mt-0.5">Experience, BCA &amp; contact</div>
+        </button>
+        <button type="button" data-role="developer" class="visitor-btn in-glass-pill rounded-2xl p-3 transition hover:scale-[1.02]">
+          <div class="text-xs font-bold">Developer / Peer</div>
+          <div class="text-[11px] opacity-80 mt-0.5">Mobile C IDE &amp; 3D Lab</div>
+        </button>
+        <button type="button" data-role="campus" class="visitor-btn in-glass-pill rounded-2xl p-3 transition hover:scale-[1.02]">
+          <div class="text-xs font-bold">Campus / Events</div>
+          <div class="text-[11px] opacity-80 mt-0.5">Google Ambassador &amp; AI</div>
+        </button>
+        <button type="button" data-role="explore" class="visitor-btn in-glass-pill rounded-2xl p-3 transition hover:scale-[1.02]">
+          <div class="text-xs font-bold">Just Exploring</div>
+          <div class="text-[11px] opacity-80 mt-0.5">Full interactive homepage</div>
+        </button>
+      </div>
+
+      <p id="welcome-role-preview" class="mt-4 text-xs font-medium text-indigo-700 dark:text-indigo-300">
+        Ready to highlight: Google Student Ambassador role, BCA degree &amp; quick contact links.
+      </p>
+
+      <div class="mt-6 flex items-center justify-center gap-3">
+        <button id="enter-portfolio-btn" type="button" class="flex-1 sm:flex-none px-6 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold shadow-lg shadow-indigo-600/30 transition">
+          Enter Portfolio &rarr;
+        </button>
+        <button id="skip-welcome-btn" type="button" class="px-4 py-3 rounded-2xl in-glass-pill text-xs font-semibold hover:border-indigo-500 transition">
+          Skip
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN HOMEPAGE CONTENT -->
+  <div class="relative z-10 min-h-screen flex flex-col">
+
+    <!-- In-Glass Sticky Header -->
+    <header class="sticky top-0 z-30 in-glass-nav">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <a href="#top" class="flex items-center gap-2.5 min-w-0">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-600 to-cyan-500 text-white text-xs font-extrabold shadow-md shrink-0">SG</span>
+          <span class="text-sm sm:text-base font-bold tracking-tight truncate">Shubham Ghosh</span>
+        </a>
+
+        <nav class="hidden md:flex items-center gap-5 text-sm font-medium text-slate-700 dark:text-slate-200">
+          <a href="#about" class="hover:text-indigo-600 dark:hover:text-indigo-400 transition">Details</a>
+          <a href="#experience" class="hover:text-indigo-600 dark:hover:text-indigo-400 transition">Experience</a>
+          <a href="#education" class="hover:text-indigo-600 dark:hover:text-indigo-400 transition">Education</a>
+          <a href="#projects" class="hover:text-indigo-600 dark:hover:text-indigo-400 transition">Projects</a>
+          <a href="#skills" class="hover:text-indigo-600 dark:hover:text-indigo-400 transition">Skills</a>
+          <a href="#contact" class="hover:text-indigo-600 dark:hover:text-indigo-400 transition">Contact</a>
+        </nav>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <!-- Auto / Light / Dark Theme Selector -->
+          <div class="inline-flex items-center p-0.5 rounded-xl in-glass-pill" role="group" aria-label="Theme mode">
+            <button type="button" data-theme-mode="auto" class="theme-btn px-2 py-1 rounded-lg text-[11px] font-semibold transition">Auto</button>
+            <button type="button" data-theme-mode="light" class="theme-btn px-2 py-1 rounded-lg text-[11px] font-semibold transition">Light</button>
+            <button type="button" data-theme-mode="dark" class="theme-btn px-2 py-1 rounded-lg text-[11px] font-semibold transition">Dark</button>
+          </div>
+          <button id="toggle-3d-btn" type="button" class="px-2.5 py-1.5 rounded-xl in-glass-pill text-xs font-semibold hover:border-indigo-500 transition">
+            3D: On
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="top" class="max-w-6xl mx-auto w-full px-4 sm:px-6 pb-24 flex-1">
+
+      <!-- SECTION 1: HERO & BASIC DETAILS + FRAMED 3D GLASS STAGE -->
+      <section id="about" class="pt-8 sm:pt-12 pb-8 space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+
+          <!-- Left: Name & Basic Details In-Glass Card -->
+          <div class="lg:col-span-6 in-glass rounded-3xl p-6 sm:p-8 flex flex-col justify-between">
+            <div class="space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold in-glass-pill text-indigo-700 dark:text-indigo-300">
+                  <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                  <span>Open to Opportunities</span>
+                </span>
+                <button id="replay-welcome-btn" type="button" class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+                  Welcome Card
+                </button>
+              </div>
+
+              <div>
+                <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight leading-[1.08]">
+                  Shubham Ghosh
+                </h1>
+                <p class="mt-2.5 text-lg sm:text-xl font-bold bg-gradient-to-r from-indigo-600 via-violet-600 to-cyan-600 dark:from-indigo-400 dark:via-sky-300 dark:to-cyan-300 bg-clip-text text-transparent">
+                  Google Student Ambassador &amp; BCA Student
+                </p>
+              </div>
+
+              <p class="text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed">
+                First-semester BCA student shortlisted and serving as the Google Student Ambassador for the Sem 2 Cohort. Building practical tools in C, leading AI workshops on campus, and exploring interactive web engineering.
+              </p>
+
+              <!-- Structured Basic Details Grid -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
+                <div class="in-glass-pill rounded-2xl px-3.5 py-2.5">
+                  <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Location</div>
+                  <div class="text-xs sm:text-sm font-semibold mt-0.5">Jamshedpur, Jharkhand, India</div>
+                </div>
+                <div class="in-glass-pill rounded-2xl px-3.5 py-2.5">
+                  <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Current Program</div>
+                  <div class="text-xs sm:text-sm font-semibold mt-0.5">BCA 1st Sem (2026–2029)</div>
+                </div>
+                <div class="in-glass-pill rounded-2xl px-3.5 py-2.5">
+                  <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Primary Focus</div>
+                  <div class="text-xs sm:text-sm font-semibold mt-0.5">C Language &amp; Generative AI</div>
+                </div>
+                <div class="in-glass-pill rounded-2xl px-3.5 py-2.5">
+                  <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Email</div>
+                  <div class="text-xs sm:text-sm font-semibold mt-0.5 truncate">shubhamghosh035@gmail.com</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-6 pt-5 border-t border-slate-300/40 dark:border-slate-700/50 flex flex-wrap items-center gap-2.5">
+              <a href="#experience" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold shadow-lg shadow-indigo-600/25 transition">
+                Experience &amp; Internships
+              </a>
+              <a href="https://www.linkedin.com/in/shubham-ghosh28" target="_blank" rel="noopener noreferrer" class="px-4 py-2.5 rounded-xl in-glass-pill hover:border-indigo-500 text-xs sm:text-sm font-semibold transition">
+                LinkedIn
+              </a>
+              <a href="https://github.com/shubhamghoshh" target="_blank" rel="noopener noreferrer" class="px-4 py-2.5 rounded-xl in-glass-pill hover:border-indigo-500 text-xs sm:text-sm font-semibold transition">
+                GitHub
+              </a>
+              <a href="#contact" class="px-4 py-2.5 rounded-xl in-glass-pill hover:border-indigo-500 text-xs sm:text-sm font-semibold transition">
+                Contact
+              </a>
+            </div>
+          </div>
+
+          <!-- Right: Framed Interactive 3D Constellation + Inspector -->
+          <div class="lg:col-span-6 flex flex-col gap-4">
+            <div id="constellation-stage" class="h-[320px] sm:h-[360px] rounded-3xl">
+              <canvas id="world-3d" aria-label="Interactive 3D Portfolio Constellation"></canvas>
+              <div id="labels-layer" aria-label="Interactive 3D Portfolio Nodes"></div>
+
+              <div class="absolute top-3 left-3 right-3 z-20 flex items-center justify-between gap-2 pointer-events-none">
+                <div class="inline-flex items-center gap-1 p-1 rounded-xl in-glass-pill pointer-events-auto">
+                  <button type="button" data-focus="overview" class="focus-btn focus-pill-active px-2.5 py-1 rounded-lg border border-transparent text-[11px] font-semibold transition">Overview</button>
+                  <button type="button" data-focus="milestones" class="focus-btn px-2.5 py-1 rounded-lg border border-transparent text-[11px] font-semibold transition">Milestones</button>
+                  <button type="button" data-focus="skills" class="focus-btn px-2.5 py-1 rounded-lg border border-transparent text-[11px] font-semibold transition">Skills</button>
+                </div>
+                <span class="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium in-glass-pill text-slate-700 dark:text-slate-200">
+                  Drag to orbit 360&deg;
+                </span>
+              </div>
+
+              <div class="sm:hidden absolute bottom-2.5 right-3 z-20 pointer-events-none">
+                <span class="px-2.5 py-1 rounded-full text-[10px] font-medium in-glass-pill text-slate-700 dark:text-slate-200">
+                  Drag to rotate &middot; Tap nodes
+                </span>
+              </div>
+            </div>
+
+            <div class="in-glass rounded-2xl p-5 flex-1 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-1.5">
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">3D Scene Inspector</span>
+                  <span id="inspector-badge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full in-glass-pill text-cyan-700 dark:text-cyan-300">Interactive</span>
+                </div>
+                <h2 id="inspector-title" class="text-base sm:text-lg font-bold tracking-tight">Shubham's 3D Constellation</h2>
+                <p id="inspector-desc" class="mt-1 text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                  Drag inside the 3D glass window above to orbit in 360&deg;, or tap any orbiting milestone or skill node to inspect it.
+                </p>
+              </div>
+              <div class="mt-3 pt-3 border-t border-slate-300/40 dark:border-slate-700/50 flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
+                <span id="theme-status">Theme: Auto</span>
+                <a id="inspector-link" href="#projects" class="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">Jump to section &rarr;</a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Highlights Strip -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="in-glass rounded-2xl p-4">
+            <div class="text-xs font-medium text-slate-600 dark:text-slate-400">GSA Tenure</div>
+            <div id="stat-gsa-tenure" class="text-lg font-extrabold text-indigo-600 dark:text-indigo-400 mt-0.5">1+ Month</div>
+          </div>
+          <div class="in-glass rounded-2xl p-4">
+            <div class="text-xs font-medium text-slate-600 dark:text-slate-400">Degree</div>
+            <div class="text-lg font-extrabold mt-0.5">BCA 2026–29</div>
+          </div>
+          <div class="in-glass rounded-2xl p-4">
+            <div class="text-xs font-medium text-slate-600 dark:text-slate-400">SIH 2026</div>
+            <div class="text-lg font-extrabold mt-0.5">Team Leader</div>
+          </div>
+          <div class="in-glass rounded-2xl p-4">
+            <div class="text-xs font-medium text-slate-600 dark:text-slate-400">Skills</div>
+            <div class="text-lg font-extrabold text-cyan-600 dark:text-cyan-400 mt-0.5">8 Core Areas</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CONTENT SECTIONS -->
+      <div class="space-y-16 pt-4">
+
+        <!-- SECTION 2: EXPERIENCE & INTERNSHIPS -->
+        <section id="experience" class="scroll-mt-24">
+          <div class="flex flex-wrap items-end justify-between gap-2 mb-5">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Designations &amp; Campus Leadership</span>
+              <h2 class="text-2xl sm:text-3xl font-bold tracking-tight mt-1">Experience &amp; Internships</h2>
+            </div>
+            <button type="button" data-jump-node="gsa" class="px-3 py-1.5 rounded-xl in-glass-pill text-xs font-semibold hover:border-indigo-500 transition">
+              Focus in 3D &rarr;
+            </button>
+          </div>
+
+          <div class="space-y-5">
+            <!-- Internship 1: Google Student Campus Ambassador -->
+            <article class="in-glass rounded-3xl p-6 sm:p-8">
+              <div class="flex flex-wrap items-baseline justify-between gap-3">
+                <div>
+                  <span class="inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-indigo-600/15 text-indigo-700 dark:text-indigo-300 mb-2">Campus Ambassador Internship</span>
+                  <h3 class="text-xl font-bold">Google Student Campus Ambassador</h3>
+                  <p class="text-sm font-semibold text-cyan-700 dark:text-cyan-400 mt-0.5">Google &middot; Sem 2 Cohort</p>
+                </div>
+                <span id="gsa-duration-pill" class="text-xs font-semibold px-3 py-1 rounded-full in-glass-pill text-cyan-700 dark:text-cyan-300">
+                  Shortlisted: Nov 6, 2026
+                </span>
+              </div>
+              <ul class="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm text-slate-700 dark:text-slate-200">
+                <li class="flex items-start gap-2.5 p-3.5 rounded-2xl in-glass-pill">
+                  <span class="w-2 h-2 rounded-full bg-indigo-500 mt-1.5 shrink-0"></span>
+                  <span>Representing Google Gemini across campus communities and student events.</span>
+                </li>
+                <li class="flex items-start gap-2.5 p-3.5 rounded-2xl in-glass-pill">
+                  <span class="w-2 h-2 rounded-full bg-cyan-500 mt-1.5 shrink-0"></span>
+                  <span>Building real-world skills through hands-on campus initiatives.</span>
+                </li>
+                <li class="flex items-start gap-2.5 p-3.5 rounded-2xl in-glass-pill">
+                  <span class="w-2 h-2 rounded-full bg-emerald-500 mt-1.5 shrink-0"></span>
+                  <span>Leading AI workshops and sparking curiosity among peers.</span>
+                </li>
+                <li class="flex items-start gap-2.5 p-3.5 rounded-2xl in-glass-pill">
+                  <span class="w-2 h-2 rounded-full bg-violet-500 mt-1.5 shrink-0"></span>
+                  <span>Earning Google certifications and exclusive ambassador rewards.</span>
+                </li>
+              </ul>
+            </article>
+
+            <!-- Leadership Experience: SIH 2026 Team Leader -->
+            <article class="in-glass rounded-3xl p-6 sm:p-7">
+              <div class="flex flex-wrap items-baseline justify-between gap-2">
+                <div>
+                  <span class="inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-violet-600/15 text-violet-700 dark:text-violet-300 mb-2">Leadership Experience</span>
+                  <h3 class="text-lg font-bold">Team Leader &mdash; Smart India Hackathon (SIH) 2026</h3>
+                </div>
+                <span class="text-xs font-semibold px-3 py-1 rounded-full in-glass-pill text-indigo-700 dark:text-indigo-300">College-Level Shortlisted</span>
+              </div>
+              <p class="mt-2.5 text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                Led a student team at the college-level Smart India Hackathon 2026—managing task coordination, solution architecture, and presentation pitching to earn college-level shortlisting.
+              </p>
+            </article>
+          </div>
+        </section>
+
+        <!-- SECTION 3: EDUCATION & DEGREES -->
+        <section id="education" class="scroll-mt-24">
+          <div class="mb-5">
+            <span class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Academic Background</span>
+            <h2 class="text-2xl sm:text-3xl font-bold tracking-tight mt-1">Education &amp; Degrees</h2>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <article class="in-glass rounded-3xl p-6 sm:p-7">
+              <div class="flex flex-wrap items-baseline justify-between gap-2">
+                <h3 class="text-lg font-bold">Bachelor of Computer Applications (BCA)</h3>
+                <span class="text-xs font-semibold px-2.5 py-1 rounded-full in-glass-pill text-indigo-700 dark:text-indigo-300">Aug 12, 2026 – 2029</span>
+              </div>
+              <p class="text-sm font-medium text-slate-600 dark:text-slate-400 mt-1">1st Semester &middot; Expected Graduation 2029</p>
+              <p class="mt-3 text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                Specializing in C Language programming and foundational computer science concepts while translating coursework into practical student tools and campus workshops.
+              </p>
+            </article>
+
+            <article class="in-glass rounded-3xl p-6 sm:p-7">
+              <div class="flex flex-wrap items-baseline justify-between gap-2">
+                <h3 class="text-lg font-bold">Class 12 &amp; Class 10</h3>
+                <span class="text-xs font-semibold px-2.5 py-1 rounded-full in-glass-pill text-cyan-700 dark:text-cyan-300">2026 &amp; 2024</span>
+              </div>
+              <p class="text-sm font-medium text-slate-600 dark:text-slate-400 mt-1">Kerala Public School, Mango, Jamshedpur</p>
+              <p class="mt-3 text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                Completed Secondary (Class 10, 2024) and Senior Secondary (Class 12, 2026) education, developing strong analytical problem-solving and communication skills.
+              </p>
+            </article>
+          </div>
+        </section>
+
+        <!-- SECTION 4: PROJECTS & HACKATHONS -->
+        <section id="projects" class="scroll-mt-24">
+          <div class="mb-5">
+            <span class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Featured Work</span>
+            <h2 class="text-2xl sm:text-3xl font-bold tracking-tight mt-1">Projects &amp; Hackathons</h2>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            <article class="in-glass rounded-3xl p-6 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-3">
+                  <span class="text-[11px] font-bold px-2.5 py-1 rounded-full in-glass-pill text-cyan-700 dark:text-cyan-300">Live App</span>
+                  <button type="button" data-jump-node="ide" class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">3D Node</button>
+                </div>
+                <h3 class="text-lg font-bold">Mobile VS Code C IDE</h3>
+                <p class="mt-2.5 text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                  Mobile-first VS Code-inspired C IDE built for writing and running C code directly in phone browsers—helping students without desktop access practice anywhere.
+                </p>
+                <div class="mt-4 flex flex-wrap gap-1.5">
+                  <span class="px-2.5 py-0.5 rounded-lg text-[11px] font-semibold in-glass-pill">C11 Interpreter</span>
+                  <span class="px-2.5 py-0.5 rounded-lg text-[11px] font-semibold in-glass-pill">Syntax Highlighting</span>
+                  <span class="px-2.5 py-0.5 rounded-lg text-[11px] font-semibold in-glass-pill">Touch Quick-Keys</span>
+                </div>
+              </div>
+              <div class="mt-5 pt-4 border-t border-slate-300/40 dark:border-slate-700/50 flex items-center gap-4 text-xs font-semibold">
+                <a href="https://shubhamghoshh.github.io/mobile-vscode-c/" target="_blank" rel="noopener noreferrer" class="text-indigo-600 dark:text-indigo-400 hover:underline">Live Demo &rarr;</a>
+                <a href="https://github.com/shubhamghoshh/mobile-vscode-c" target="_blank" rel="noopener noreferrer" class="text-slate-700 dark:text-slate-300 hover:underline">Source Code &rarr;</a>
+              </div>
+            </article>
+
+            <article class="in-glass rounded-3xl p-6 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-3">
+                  <span class="text-[11px] font-bold px-2.5 py-1 rounded-full in-glass-pill text-indigo-700 dark:text-indigo-300">Shortlisted</span>
+                  <button type="button" data-jump-node="sih" class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">3D Node</button>
+                </div>
+                <h3 class="text-lg font-bold">Smart India Hackathon 2026</h3>
+                <p class="mt-2.5 text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                  Team Leader guiding solution design, problem breakdown, and pitching for the SIH 2026 college round—earning official shortlisting.
+                </p>
+                <div class="mt-4 flex flex-wrap gap-1.5">
+                  <span class="px-2.5 py-0.5 rounded-lg text-[11px] font-semibold in-glass-pill">Team Leadership</span>
+                  <span class="px-2.5 py-0.5 rounded-lg text-[11px] font-semibold in-glass-pill">Hackathon</span>
+                  <span class="px-2.5 py-0.5 rounded-lg text-[11px] font-semibold in-glass-pill">Problem Solving</span>
+                </div>
+              </div>
+              <div class="mt-5 pt-4 border-t border-slate-300/40 dark:border-slate-700/50 text-xs font-medium text-slate-600 dark:text-slate-400">
+                College-Level Shortlisted Team Leader
+              </div>
+            </article>
+
+            <article class="in-glass rounded-3xl p-6 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-3">
+                  <span class="text-[11px] font-bold px-2.5 py-1 rounded-full in-glass-pill text-emerald-700 dark:text-emerald-300">Live Site</span>
+                  <button type="button" data-jump-node="bca" class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">3D Node</button>
+                </div>
+                <h3 class="text-lg font-bold">Interactive 3D Glass Portfolio</h3>
+                <p class="mt-2.5 text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                  Single-file WebGL &amp; Liquid-Glass portfolio powered by Three.js with an interactive welcome flow, orbiting data nodes, and Auto/Light/Dark theming.
+                </p>
+                <div class="mt-4 flex flex-wrap gap-1.5">
+                  <span class="px-2.5 py-0.5 rounded-lg text-[11px] font-semibold in-glass-pill">Three.js</span>
+                  <span class="px-2.5 py-0.5 rounded-lg text-[11px] font-semibold in-glass-pill">In-Glass UI</span>
+                  <span class="px-2.5 py-0.5 rounded-lg text-[11px] font-semibold in-glass-pill">GitHub Pages</span>
+                </div>
+              </div>
+              <div class="mt-5 pt-4 border-t border-slate-300/40 dark:border-slate-700/50 flex items-center gap-4 text-xs font-semibold">
+                <a href="https://shubhamghoshh.github.io/" target="_blank" rel="noopener noreferrer" class="text-indigo-600 dark:text-indigo-400 hover:underline">Live Site &rarr;</a>
+                <a href="https://github.com/shubhamghoshh/shubhamghoshh.github.io" target="_blank" rel="noopener noreferrer" class="text-slate-700 dark:text-slate-300 hover:underline">Source Code &rarr;</a>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- SECTION 5: SKILLS & TOOLS -->
+        <section id="skills" class="scroll-mt-24">
+          <div class="mb-5">
+            <span class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Synced with 3D Orbit</span>
+            <h2 class="text-2xl sm:text-3xl font-bold tracking-tight mt-1">Skills &amp; Tools</h2>
+          </div>
+
+          <div class="in-glass rounded-3xl p-6 sm:p-8">
+            <div id="skills-pills" class="flex flex-wrap gap-2.5"></div>
+            <div class="mt-6 p-4 rounded-2xl in-glass-pill">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 id="skill-detail-title" class="text-base font-bold text-indigo-600 dark:text-indigo-400">C Language</h3>
+                <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-indigo-600/12 text-indigo-700 dark:text-indigo-300">Active 3D Node</span>
+              </div>
+              <p id="skill-detail-desc" class="mt-1.5 text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                Core focus of my BCA 1st Semester—applied directly in building the Mobile VS Code C IDE with a browser-based C11 subset interpreter.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 6: CONTACT -->
+        <section id="contact" class="scroll-mt-24">
+          <div class="in-glass rounded-3xl p-7 sm:p-10 text-center">
+            <span class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Let's Connect</span>
+            <h2 class="text-2xl sm:text-3xl font-bold tracking-tight mt-1">Get in Touch</h2>
+            <p class="mt-2.5 max-w-xl mx-auto text-sm sm:text-base text-slate-700 dark:text-slate-300">
+              Open to internships, campus collaborations, AI workshops, and entry-level opportunities.
+            </p>
+            <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+              <button id="copy-email-btn" type="button" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold shadow-lg shadow-indigo-600/25 transition">
+                Copy Email: shubhamghosh035@gmail.com
+              </button>
+              <a href="mailto:shubhamghosh035@gmail.com" class="px-5 py-2.5 rounded-xl in-glass-pill hover:border-indigo-500 text-sm font-semibold transition">
+                Send Email
+              </a>
+              <a href="https://www.linkedin.com/in/shubham-ghosh28" target="_blank" rel="noopener noreferrer" class="px-5 py-2.5 rounded-xl in-glass-pill hover:border-indigo-500 text-sm font-semibold transition">
+                LinkedIn
+              </a>
+              <a href="https://github.com/shubhamghoshh" target="_blank" rel="noopener noreferrer" class="px-5 py-2.5 rounded-xl in-glass-pill hover:border-indigo-500 text-sm font-semibold transition">
+                GitHub
+              </a>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="relative z-10 in-glass-nav py-7 text-center text-xs text-slate-600 dark:text-slate-400">
+      &copy; <span id="footer-year">2026</span> Shubham Ghosh &middot; Interactive 3D In-Glass Portfolio
+    </footer>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold shadow-xl"></div>
+
+  <script>
+    (function () {
+      // ===== 1. DATA INVENTORY =====
+      const NODES_DATA = [
+        {
+          id: 'gsa', label: 'Google Ambassador', group: 'milestone',
+          badge: 'Role · Sem 2 Cohort',
+          title: 'Google Student Campus Ambassador',
+          desc: 'Shortlisted Nov 6, 2026. Representing Google Gemini on campus, building real-world skills, leading AI workshops, and earning certifications.',
+          href: '#experience', colorDark: 0x22d3ee, colorLight: 0x0284c7,
+          orbitR: 6.2, speed: 0.22, angle: 0.4, yAmp: 1.1, size: 0.72
+        },
+        {
+          id: 'ide', label: 'Mobile C IDE', group: 'milestone',
+          badge: 'Live Project',
+          title: 'Mobile VS Code C IDE',
+          desc: 'Mobile-first C IDE with a C11 subset interpreter, syntax highlighting, touch quick-key bar, and terminal—built for phone browsers.',
+          href: 'https://shubhamghoshh.github.io/mobile-vscode-c/', external: true,
+          colorDark: 0x38bdf8, colorLight: 0x0369a1,
+          orbitR: 6.6, speed: 0.18, angle: 2.0, yAmp: 1.3, size: 0.7
+        },
+        {
+          id: 'sih', label: 'SIH 2026 Leader', group: 'milestone',
+          badge: 'Hackathon',
+          title: 'Smart India Hackathon (SIH) 2026',
+          desc: 'Team Leader for a student squad shortlisted at the college level in SIH 2026 through solution design, pitching, and coordination.',
+          href: '#projects', colorDark: 0xa78bfa, colorLight: 0x6d28d9,
+          orbitR: 6.4, speed: 0.2, angle: 3.6, yAmp: 1.2, size: 0.68
+        },
+        {
+          id: 'bca', label: 'BCA (2026–29)', group: 'milestone',
+          badge: 'Education',
+          title: 'Bachelor of Computer Applications',
+          desc: '1st Semester BCA student (started Aug 12, 2026; expected graduation 2029) specializing in C Language and CS fundamentals.',
+          href: '#education', colorDark: 0x34d399, colorLight: 0x059669,
+          orbitR: 6.5, speed: 0.19, angle: 5.1, yAmp: 1.1, size: 0.66
+        },
+        {
+          id: 'c_lang', label: 'C Language', group: 'skill',
+          badge: 'Technical Skill',
+          title: 'C Language',
+          desc: 'Core focus of my BCA 1st Semester—applied directly in building the Mobile VS Code C IDE with a browser-based C11 subset interpreter.',
+          href: '#skills', colorDark: 0x818cf8, colorLight: 0x4f46e5,
+          orbitR: 9.6, speed: 0.13, angle: 0.0, yAmp: 1.6, size: 0.48
+        },
+        {
+          id: 'gen_ai', label: 'Generative AI', group: 'skill',
+          badge: 'AI Skill',
+          title: 'Generative AI',
+          desc: 'Representing Google Gemini as a Student Ambassador and leading hands-on AI workshops that spark curiosity among peers.',
+          href: '#experience', colorDark: 0x22d3ee, colorLight: 0x0284c7,
+          orbitR: 10.0, speed: 0.12, angle: 0.78, yAmp: 1.8, size: 0.48
+        },
+        {
+          id: 'speaking', label: 'Public Speaking', group: 'skill',
+          badge: 'Soft Skill',
+          title: 'Public Speaking',
+          desc: 'Presenting ideas clearly during campus AI sessions, workshops, and hackathon pitches.',
+          href: '#skills', colorDark: 0xc084fc, colorLight: 0x7c3aed,
+          orbitR: 9.4, speed: 0.14, angle: 1.57, yAmp: 1.5, size: 0.44
+        },
+        {
+          id: 'leadership', label: 'Leadership', group: 'skill',
+          badge: 'Soft Skill',
+          title: 'Leadership',
+          desc: 'Led a college-level shortlisted team in Smart India Hackathon (SIH) 2026 and championing campus tech initiatives.',
+          href: '#projects', colorDark: 0x60a5fa, colorLight: 0x2563eb,
+          orbitR: 9.8, speed: 0.11, angle: 2.36, yAmp: 1.7, size: 0.46
+        },
+        {
+          id: 'team', label: 'Team Mgmt', group: 'skill',
+          badge: 'Coordination',
+          title: 'Team Management & Coordination',
+          desc: 'Organizing deliverables, aligning teammates under hackathon deadlines, and coordinating peer events.',
+          href: '#skills', colorDark: 0x34d399, colorLight: 0x059669,
+          orbitR: 9.7, speed: 0.125, angle: 3.14, yAmp: 1.4, size: 0.44
+        },
+        {
+          id: 'problem_solving', label: 'Problem Solving', group: 'skill',
+          badge: 'Core Skill',
+          title: 'Problem Solving',
+          desc: 'Turning practical student challenges—like coding C on a phone without a laptop—into working software tools.',
+          href: '#projects', colorDark: 0xf472b6, colorLight: 0xdb2777,
+          orbitR: 10.1, speed: 0.115, angle: 3.93, yAmp: 1.8, size: 0.46
+        },
+        {
+          id: 'events', label: 'Event Hosting', group: 'skill',
+          badge: 'Campus Skill',
+          title: 'Event Hosting',
+          desc: 'Hosting engaging student workshops and Google Gemini sessions with smooth flow and audience interaction.',
+          href: '#experience', colorDark: 0xfbbf24, colorLight: 0xd97706,
+          orbitR: 9.5, speed: 0.135, angle: 4.71, yAmp: 1.5, size: 0.44
+        },
+        {
+          id: 'comm', label: 'Communication', group: 'skill',
+          badge: 'Soft Skill',
+          title: 'Communication',
+          desc: 'Bridging technical concepts and clear storytelling across teams, faculty, and student communities.',
+          href: '#skills', colorDark: 0x38bdf8, colorLight: 0x0284c7,
+          orbitR: 9.9, speed: 0.12, angle: 5.5, yAmp: 1.6, size: 0.44
+        }
+      ];
+
+      // ===== 2. INTERACTIVE WELCOME OVERLAY =====
+      const overlay = document.getElementById('welcome-overlay');
+      const greetingEl = document.getElementById('welcome-greeting');
+      const rolePreviewEl = document.getElementById('welcome-role-preview');
+      const hour = new Date().getHours();
+      greetingEl.textContent = hour < 12 ? 'Good Morning · Welcome' : hour < 17 ? 'Good Afternoon · Welcome' : 'Good Evening · Welcome';
+
+      const ROLE_CONFIG = {
+        recruiter: {
+          preview: 'Ready to highlight: Google Student Ambassador role, BCA degree & quick contact links.',
+          node: 'gsa', focus: 'milestones', target: '#about'
+        },
+        developer: {
+          preview: 'Ready to highlight: Mobile VS Code C IDE, C11 interpreter & interactive 3D constellation.',
+          node: 'ide', focus: 'skills', target: '#projects'
+        },
+        campus: {
+          preview: 'Ready to highlight: Google Gemini campus workshops, SIH 2026 leadership & event hosting.',
+          node: 'gsa', focus: 'milestones', target: '#experience'
+        },
+        explore: {
+          preview: 'Opening the full interactive 3D In-Glass homepage—drag, orbit, and explore freely.',
+          node: 'c_lang', focus: 'overview', target: '#about'
+        }
+      };
+
+      let selectedVisitorRole = 'recruiter';
+      document.querySelectorAll('.visitor-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          selectedVisitorRole = btn.dataset.role;
+          document.querySelectorAll('.visitor-btn').forEach(b => b.classList.toggle('visitor-pill-active', b === btn));
+          rolePreviewEl.textContent = ROLE_CONFIG[selectedVisitorRole].preview;
+        });
+      });
+
+      function closeWelcome(applyRoleJump) {
+        overlay.classList.add('hidden-overlay');
+        if (applyRoleJump) {
+          const cfg = ROLE_CONFIG[selectedVisitorRole];
+          if (cfg) {
+            selectNode(cfg.node, true);
+            setFocusMode(cfg.focus);
+            if (cfg.target && cfg.target !== '#about') {
+              const sec = document.querySelector(cfg.target);
+              if (sec) setTimeout(() => sec.scrollIntoView({ behavior: 'smooth' }), 220);
+            }
+          }
+          showToast('Welcome to Shubham Ghosh\'s Portfolio!');
+        }
+      }
+
+      document.getElementById('enter-portfolio-btn').addEventListener('click', () => closeWelcome(true));
+      document.getElementById('skip-welcome-btn').addEventListener('click', () => closeWelcome(false));
+      document.getElementById('replay-welcome-btn').addEventListener('click', () => {
+        overlay.classList.remove('hidden-overlay');
+      });
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !overlay.classList.contains('hidden-overlay')) closeWelcome(false);
+      });
+
+      // ===== 3. DYNAMIC TENURE & YEAR =====
+      document.getElementById('footer-year').textContent = String(new Date().getFullYear());
+      const shortlistDate = new Date('2026-11-06T00:00:00+05:30');
+      const now = new Date();
+      let diffMonths = (now.getFullYear() - shortlistDate.getFullYear()) * 12 + (now.getMonth() - shortlistDate.getMonth());
+      if (now.getDate() < shortlistDate.getDate()) diffMonths = Math.max(0, diffMonths - 1);
+      const tenureText = diffMonths <= 1 ? '1+ Month Completed' : `${diffMonths}+ Months Completed`;
+      const tenureShort = diffMonths <= 1 ? '1+ Month' : `${diffMonths}+ Months`;
+      document.getElementById('stat-gsa-tenure').textContent = tenureShort;
+      document.getElementById('gsa-duration-pill').textContent = `Shortlisted: Nov 6, 2026 · ${tenureText}`;
+
+      // ===== 4. TOAST & COPY EMAIL =====
+      const toast = document.getElementById('toast');
+      let toastTimer = null;
+      function showToast(msg) {
+        toast.textContent = msg;
+        toast.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.add('hidden'), 2400);
+      }
+
+      document.getElementById('copy-email-btn').addEventListener('click', () => {
+        const email = 'shubhamghosh035@gmail.com';
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(email).catch(() => {});
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = email;
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand('copy'); } catch (e) {}
+          document.body.removeChild(ta);
+        }
+        showToast(`Copied ${email}`);
+      });
+
+      // ===== 5. THEME ENGINE (Auto / Light / Dark + OS listener) =====
+      const THEME_KEY = 'sg_portfolio_theme_mode';
+      const mediaQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+      let themeMode = 'auto';
+      try {
+        const saved = localStorage.getItem(THEME_KEY);
+        if (saved === 'auto' || saved === 'light' || saved === 'dark') themeMode = saved;
+      } catch (e) {}
+
+      let isDark = true;
+      const themeListeners = [];
+
+      function resolveIsDark(mode) {
+        if (mode === 'dark') return true;
+        if (mode === 'light') return false;
+        return mediaQuery ? mediaQuery.matches : true;
+      }
+
+      function applyTheme(mode) {
+        themeMode = mode;
+        try { localStorage.setItem(THEME_KEY, mode); } catch (e) {}
+        isDark = resolveIsDark(mode);
+        document.documentElement.classList.toggle('dark', isDark);
+
+        document.querySelectorAll('.theme-btn').forEach(btn => {
+          btn.classList.toggle('theme-pill-active', btn.dataset.themeMode === mode);
+        });
+
+        const label = mode === 'auto'
+          ? `Theme: Auto (${isDark ? 'Dark' : 'Light'})`
+          : `Theme: ${mode === 'dark' ? 'Dark' : 'Light'}`;
+        document.getElementById('theme-status').textContent = label;
+        themeListeners.forEach(fn => fn(isDark));
+      }
+
+      document.querySelectorAll('.theme-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          applyTheme(btn.dataset.themeMode);
+          showToast(`Switched to ${btn.dataset.themeMode} theme`);
+        });
+      });
+
+      if (mediaQuery && mediaQuery.addEventListener) {
+        mediaQuery.addEventListener('change', () => {
+          if (themeMode === 'auto') applyTheme('auto');
+        });
+      }
+
+      // ===== 6. SKILLS PILLS & NODE SELECTION =====
+      const skillsContainer = document.getElementById('skills-pills');
+      const skillNodes = NODES_DATA.filter(n => n.group === 'skill');
+      let activeNodeId = 'c_lang';
+
+      function renderSkillPills() {
+        skillsContainer.innerHTML = skillNodes.map(n => `
+          <button type="button" data-skill-id="${n.id}"
+            class="skill-pill px-4 py-2 rounded-xl text-sm font-semibold transition ${
+              n.id === activeNodeId
+                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/25'
+                : 'in-glass-pill hover:border-indigo-500'
+            }">
+            ${n.title}
+          </button>
+        `).join('');
+      }
+
+      function selectNode(nodeId, updateInspector = true) {
+        const node = NODES_DATA.find(n => n.id === nodeId);
+        if (!node) return;
+        activeNodeId = node.id;
+
+        if (node.group === 'skill') {
+          document.getElementById('skill-detail-title').textContent = node.title;
+          document.getElementById('skill-detail-desc').textContent = node.desc;
+          renderSkillPills();
+        }
+
+        if (updateInspector) {
+          document.getElementById('inspector-badge').textContent = node.badge;
+          document.getElementById('inspector-title').textContent = node.title;
+          document.getElementById('inspector-desc').textContent = node.desc;
+          const link = document.getElementById('inspector-link');
+          link.href = node.href;
+          if (node.external) {
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            link.innerHTML = 'Open Live App &rarr;';
+          } else {
+            link.removeAttribute('target');
+            link.removeAttribute('rel');
+            link.innerHTML = 'Jump to section &rarr;';
+          }
+        }
+
+        document.querySelectorAll('.node-label').forEach(el => {
+          el.classList.toggle('active', el.dataset.nodeId === node.id);
+        });
+      }
+
+      skillsContainer.addEventListener('click', (e) => {
+        const btn = e.target.closest('.skill-pill');
+        if (!btn) return;
+        selectNode(btn.dataset.skillId, true);
+        setFocusMode('skills');
+      });
+
+      renderSkillPills();
+
+      // ===== 7. POINTER SPECULAR SHEEN + SUBTLE 3D TILT ON IN-GLASS CARDS =====
+      document.querySelectorAll('.in-glass').forEach(card => {
+        card.addEventListener('mousemove', (e) => {
+          const rect = card.getBoundingClientRect();
+          const x = e.clientX - rect.left;
+          const y = e.clientY - rect.top;
+          card.style.setProperty('--mx', `${x}px`);
+          card.style.setProperty('--my', `${y}px`);
+          if (window.innerWidth > 900 && !card.classList.contains('welcome-card')) {
+            const rx = ((y / rect.height) - 0.5) * -4;
+            const ry = ((x / rect.width) - 0.5) * 4;
+            card.style.transform = `perspective(1000px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) translateY(-2px)`;
+          }
+        });
+        card.addEventListener('mouseleave', () => {
+          if (!card.classList.contains('welcome-card')) card.style.transform = '';
+        });
+      });
+
+      // ===== 8. FOCUS MODE CONTROLS =====
+      let focusMode = 'overview';
+      function setFocusMode(mode) {
+        focusMode = mode;
+        document.querySelectorAll('.focus-btn').forEach(btn => {
+          btn.classList.toggle('focus-pill-active', btn.dataset.focus === mode);
+        });
+      }
+      document.querySelectorAll('.focus-btn').forEach(btn => {
+        btn.addEventListener('click', () => setFocusMode(btn.dataset.focus));
+      });
+      document.querySelectorAll('[data-jump-node]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.jumpNode;
+          selectNode(id, true);
+          const node = NODES_DATA.find(n => n.id === id);
+          setFocusMode(node && node.group === 'skill' ? 'skills' : 'milestones');
+          document.getElementById('constellation-stage').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
+      });
+
+      // ===== 9. FRAMED THREE.JS INTERACTIVE 3D CONSTELLATION =====
+      const stage = document.getElementById('constellation-stage');
+      const canvas = document.getElementById('world-3d');
+      const labelsLayer = document.getElementById('labels-layer');
+      const toggle3dBtn = document.getElementById('toggle-3d-btn');
+      let motionEnabled = true;
+
+      toggle3dBtn.addEventListener('click', () => {
+        motionEnabled = !motionEnabled;
+        toggle3dBtn.textContent = motionEnabled ? '3D: On' : '3D: Off';
+      });
+
+      if (typeof THREE !== 'undefined' && canvas && stage) {
+        let renderer;
+        try {
+          renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+        } catch (err) {
+          renderer = null;
+        }
+
+        if (renderer) {
+          const scene = new THREE.Scene();
+          const camera = new THREE.PerspectiveCamera(48, stage.clientWidth / stage.clientHeight, 0.1, 200);
+          camera.position.set(0, 3.2, 22);
+
+          function resizeStage() {
+            const w = Math.max(1, stage.clientWidth);
+            const h = Math.max(1, stage.clientHeight);
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.setSize(w, h, false);
+          }
+          resizeStage();
+          window.addEventListener('resize', resizeStage);
+
+          const ambientLight = new THREE.AmbientLight(0xffffff, 0.95);
+          scene.add(ambientLight);
+          const pointLight1 = new THREE.PointLight(0x818cf8, 2.2, 60);
+          pointLight1.position.set(12, 10, 14);
+          scene.add(pointLight1);
+          const pointLight2 = new THREE.PointLight(0x22d3ee, 1.8, 60);
+          pointLight2.position.set(-12, -8, 12);
+          scene.add(pointLight2);
+
+          const worldGroup = new THREE.Group();
+          scene.add(worldGroup);
+
+          const coreMat = new THREE.MeshStandardMaterial({
+            color: 0x6366f1,
+            roughness: 0.18,
+            metalness: 0.45,
+            transparent: true,
+            opacity: 0.82,
+            flatShading: true
+          });
+          const coreMesh = new THREE.Mesh(new THREE.IcosahedronGeometry(2.3, 1), coreMat);
+          worldGroup.add(coreMesh);
+
+          const coreWireMat = new THREE.MeshBasicMaterial({
+            color: 0x22d3ee,
+            wireframe: true,
+            transparent: true,
+            opacity: 0.5
+          });
+          const coreWire = new THREE.Mesh(new THREE.IcosahedronGeometry(2.68, 1), coreWireMat);
+          worldGroup.add(coreWire);
+
+          const ringMat1 = new THREE.MeshBasicMaterial({ color: 0x6366f1, transparent: true, opacity: 0.28 });
+          const ring1 = new THREE.Mesh(new THREE.TorusGeometry(6.4, 0.035, 8, 100), ringMat1);
+          ring1.rotation.x = Math.PI / 2.25;
+          worldGroup.add(ring1);
+
+          const ringMat2 = new THREE.MeshBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.22 });
+          const ring2 = new THREE.Mesh(new THREE.TorusGeometry(9.8, 0.03, 8, 120), ringMat2);
+          ring2.rotation.x = Math.PI / 1.85;
+          ring2.rotation.y = 0.28;
+          worldGroup.add(ring2);
+
+          const starCount = 160;
+          const sPos = new Float32Array(starCount * 3);
+          for (let i = 0; i < starCount; i++) {
+            const r = 11 + Math.random() * 12;
+            const theta = Math.random() * Math.PI * 2;
+            const phi = Math.acos((Math.random() * 2) - 1);
+            sPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+            sPos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
+            sPos[i * 3 + 2] = r * Math.cos(phi);
+          }
+          const starGeo = new THREE.BufferGeometry();
+          starGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+          const starMat = new THREE.PointsMaterial({ color: 0x818cf8, size: 0.16, transparent: true, opacity: 0.5 });
+          worldGroup.add(new THREE.Points(starGeo, starMat));
+
+          const nodeEntries = [];
+          const pickableMeshes = [];
+
+          NODES_DATA.forEach(data => {
+            const geo = data.group === 'milestone'
+              ? new THREE.OctahedronGeometry(data.size, 0)
+              : new THREE.SphereGeometry(data.size, 18, 18);
+            const mat = new THREE.MeshStandardMaterial({
+              color: data.colorDark,
+              emissive: data.colorDark,
+              emissiveIntensity: 0.28,
+              roughness: 0.22,
+              metalness: 0.45
+            });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.userData = { nodeId: data.id };
+            worldGroup.add(mesh);
+            pickableMeshes.push(mesh);
+
+            let halo = null;
+            if (data.group === 'milestone') {
+              const haloMat = new THREE.MeshBasicMaterial({
+                color: data.colorDark,
+                transparent: true,
+                opacity: 0.4,
+                side: THREE.DoubleSide
+              });
+              halo = new THREE.Mesh(new THREE.RingGeometry(data.size * 1.32, data.size * 1.56, 28), haloMat);
+              worldGroup.add(halo);
+            }
+
+            const lineGeo = new THREE.BufferGeometry().setFromPoints([
+              new THREE.Vector3(0, 0, 0),
+              new THREE.Vector3(0, 0, 0)
+            ]);
+            const lineMat = new THREE.LineBasicMaterial({
+              color: data.colorDark,
+              transparent: true,
+              opacity: data.group === 'milestone' ? 0.35 : 0.18
+            });
+            const line = new THREE.Line(lineGeo, lineMat);
+            worldGroup.add(line);
+
+            const el = document.createElement('button');
+            el.type = 'button';
+            el.dataset.nodeId = data.id;
+            el.className = `node-label ${data.group === 'milestone' ? 'milestone' : ''}`;
+            el.textContent = data.label;
+            el.addEventListener('click', (e) => {
+              e.stopPropagation();
+              selectNode(data.id, true);
+              setFocusMode(data.group === 'milestone' ? 'milestones' : 'skills');
+            });
+            labelsLayer.appendChild(el);
+
+            nodeEntries.push({ data, mesh, mat, halo, line, lineGeo, lineMat, el, angle: data.angle });
+          });
+
+          themeListeners.push((dark) => {
+            coreMat.color.setHex(dark ? 0x6366f1 : 0x6366f1);
+            coreMat.opacity = dark ? 0.86 : 0.74;
+            coreWireMat.color.setHex(dark ? 0x22d3ee : 0x0284c7);
+            ringMat1.color.setHex(dark ? 0x818cf8 : 0x4f46e5);
+            ringMat2.color.setHex(dark ? 0x22d3ee : 0x0284c7);
+            starMat.color.setHex(dark ? 0x818cf8 : 0x4f46e5);
+            starMat.opacity = dark ? 0.58 : 0.3;
+            ambientLight.intensity = dark ? 0.82 : 1.25;
+
+            nodeEntries.forEach(entry => {
+              const col = dark ? entry.data.colorDark : entry.data.colorLight;
+              entry.mat.color.setHex(col);
+              entry.mat.emissive.setHex(col);
+              entry.mat.emissiveIntensity = dark ? 0.34 : 0.16;
+              entry.lineMat.color.setHex(col);
+              if (entry.halo) entry.halo.material.color.setHex(col);
+            });
+          });
+
+          let isDragging = false;
+          let prevX = 0;
+          let prevY = 0;
+          let targetRotY = 0.35;
+          let targetRotX = 0.22;
+
+          stage.addEventListener('pointerdown', (e) => {
+            if (e.target.closest('button')) return;
+            isDragging = true;
+            prevX = e.clientX;
+            prevY = e.clientY;
+            try { stage.setPointerCapture(e.pointerId); } catch (err) {}
+          });
+          stage.addEventListener('pointermove', (e) => {
+            if (!isDragging) return;
+            const dx = e.clientX - prevX;
+            const dy = e.clientY - prevY;
+            targetRotY += dx * 0.008;
+            targetRotX = Math.max(-0.85, Math.min(0.85, targetRotX + dy * 0.006));
+            prevX = e.clientX;
+            prevY = e.clientY;
+          });
+          stage.addEventListener('pointerup', () => { isDragging = false; });
+          stage.addEventListener('pointercancel', () => { isDragging = false; });
+
+          const raycaster = new THREE.Raycaster();
+          const pointerNdc = new THREE.Vector2();
+          stage.addEventListener('click', (e) => {
+            if (e.target.closest('button')) return;
+            const rect = stage.getBoundingClientRect();
+            pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+            pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+            raycaster.setFromCamera(pointerNdc, camera);
+            const hits = raycaster.intersectObjects(pickableMeshes);
+            if (hits.length > 0 && hits[0].object.userData.nodeId) {
+              selectNode(hits[0].object.userData.nodeId, true);
+            }
+          });
+
+          const tempVec = new THREE.Vector3();
+          let elapsed = 0;
+
+          function animate() {
+            requestAnimationFrame(animate);
+
+            if (motionEnabled) {
+              elapsed += 0.014;
+              coreMesh.rotation.y += 0.005;
+              coreMesh.rotation.x += 0.0025;
+              coreWire.rotation.y -= 0.0035;
+              coreWire.rotation.z += 0.002;
+              if (!isDragging) targetRotY += 0.002;
+            }
+
+            worldGroup.rotation.y += (targetRotY - worldGroup.rotation.y) * 0.08;
+            worldGroup.rotation.x += (targetRotX - worldGroup.rotation.x) * 0.08;
+
+            const targetZ = focusMode === 'milestones' ? 17.5 : focusMode === 'skills' ? 24.5 : 21.5;
+            camera.position.z += (targetZ - camera.position.z) * 0.06;
+            camera.lookAt(0, 0, 0);
+
+            const stageW = stage.clientWidth;
+            const stageH = stage.clientHeight;
+
+            nodeEntries.forEach((entry, idx) => {
+              if (motionEnabled) entry.angle += entry.data.speed * 0.016;
+              const r = entry.data.orbitR;
+              const x = Math.cos(entry.angle) * r;
+              const z = Math.sin(entry.angle) * r;
+              const y = Math.sin(elapsed * 0.9 + idx * 1.1) * entry.data.yAmp;
+
+              entry.mesh.position.set(x, y, z);
+              entry.mesh.rotation.y += motionEnabled ? 0.016 : 0;
+
+              const isSelected = entry.data.id === activeNodeId;
+              const isFocusMatch = focusMode === 'overview'
+                || (focusMode === 'milestones' && entry.data.group === 'milestone')
+                || (focusMode === 'skills' && entry.data.group === 'skill');
+              const targetScale = isSelected ? 1.4 : isFocusMatch ? 1.0 : 0.72;
+              entry.mesh.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.1);
+
+              entry.lineMat.opacity = isSelected ? 0.75 : isFocusMatch ? (entry.data.group === 'milestone' ? 0.36 : 0.18) : 0.07;
+
+              if (entry.halo) {
+                entry.halo.position.set(x, y, z);
+                entry.halo.lookAt(camera.position);
+                const pulse = 1 + Math.sin(elapsed * 2.5 + idx) * 0.12;
+                entry.halo.scale.set(pulse * targetScale, pulse * targetScale, 1);
+              }
+
+              const posAttr = entry.lineGeo.attributes.position;
+              posAttr.setXYZ(1, x, y, z);
+              posAttr.needsUpdate = true;
+
+              entry.mesh.getWorldPosition(tempVec);
+              tempVec.project(camera);
+              const rawX = (tempVec.x * 0.5 + 0.5) * stageW;
+              const rawY = (-tempVec.y * 0.5 + 0.5) * stageH;
+              const inFront = tempVec.z < 1 && rawX > 20 && rawX < stageW - 20 && rawY > 56 && rawY < stageH - 18;
+
+              const showLabel = inFront && (
+                isSelected
+                || (focusMode === 'milestones' && entry.data.group === 'milestone')
+                || (focusMode === 'skills' && entry.data.group === 'skill')
+                || (focusMode === 'overview' && entry.data.group === 'milestone')
+              );
+
+              const clampedX = Math.max(58, Math.min(stageW - 58, rawX));
+              const clampedY = Math.max(66, Math.min(stageH - 16, rawY));
+              entry.el.style.left = `${clampedX}px`;
+              entry.el.style.top = `${clampedY}px`;
+              entry.el.style.opacity = showLabel ? (isSelected ? '1' : '0.94') : '0';
+              entry.el.style.pointerEvents = showLabel ? 'auto' : 'none';
+            });
+
+            renderer.render(scene, camera);
+          }
+
+          applyTheme(themeMode);
+          selectNode('c_lang', false);
+          animate();
+        } else {
+          applyTheme(themeMode);
+        }
+      } else {
+        applyTheme(themeMode);
+      }
+    })();
+  </script>
+</body>
+</html>
